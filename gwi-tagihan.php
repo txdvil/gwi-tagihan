@@ -6,7 +6,7 @@
  * Plugin Name:       GwiTagihan
  * Plugin URI:
  * Description:       Tagihan Plugin
- * Version:           1.1.0
+ * Version:           1.1.1
  * Author:            niznet
  * Author URI:        https://niznet.my.id/
  * Text Domain:       gwi-tagihan
@@ -20,8 +20,20 @@ if ( ! defined( 'WPINC' ) ) {
 	die('YOU SHALL NOT PASS!');
 }
 
+// Salinan GwiTagihan lain (folder berbeda) sudah aktif: jangan dimuat dua kali,
+// karena kode yang sama dimuat ulang menyebabkan fatal error.
+if ( defined( 'GWITAGIHAN_PATH' ) ) {
+	$gwitagihan_other = GWITAGIHAN_PATH;
+	add_action( 'admin_notices', function () use ( $gwitagihan_other ) {
+		echo '<div class="notice notice-error"><p><strong>GwiTagihan:</strong> ada dua salinan plugin GwiTagihan yang aktif. '
+			. 'Yang sedang berjalan: <code>' . esc_html( basename( $gwitagihan_other ) ) . '</code>. '
+			. 'Nonaktifkan salah satunya (biasanya versi lama) di halaman Plugins.</p></div>';
+	} );
+	return;
+}
+
 define( 'GWITAGIHAN_NAME', 'GwiTagihan' );
-define( 'GWITAGIHAN_VERSION', '1.1.0' );
+define( 'GWITAGIHAN_VERSION', '1.1.1' );
 define( 'GWITAGIHAN_PATH', plugin_dir_path( __FILE__ ) );
 define( 'GWITAGIHAN_URL', plugin_dir_url( __FILE__ ) );
 define( 'GWITAGIHAN_PREFIX', 'gwi_' );
