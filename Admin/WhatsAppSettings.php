@@ -214,28 +214,15 @@ class WhatsAppSettings
                     $text('language', 'Kode Bahasa', 'Biasanya <code>id</code>.');
                     ?>
                     <tr>
-                        <th scope="row"><label for="gwi_variables">Urutan variabel</label></th>
+                        <th scope="row">Isi variabel</th>
                         <td>
-                            <input type="text" id="gwi_variables" name="<?php echo esc_attr($opt); ?>[variables]" class="large-text code" value="<?php echo esc_attr($s['variables']); ?>">
-                            <p class="description">Dipisah koma, urut sesuai <code>{{1}}</code>, <code>{{2}}</code>, ... di template. Pilihan:</p>
-                            <ul style="margin-top:4px">
-                                <?php foreach (QiscusWhatsApp::fields() as $k => $label) { ?>
-                                    <li><code><?php echo esc_html($k); ?></code> — <?php echo esc_html($label); ?></li>
+                            <p class="description" style="margin-top:0">Otomatis, tidak perlu diatur. Template harus memakai urutan ini:</p>
+                            <ol style="margin:6px 0 0 18px;columns:2;max-width:520px">
+                                <?php foreach (QiscusWhatsApp::variable_keys($s) as $k) { ?>
+                                    <li><?php echo esc_html(QiscusWhatsApp::fields()[$k] ?? $k); ?></li>
                                 <?php } ?>
-                            </ul>
-                            <p class="description">Nominal (rp, tunggakan, dll.) otomatis diformat 1.500.000 (tulis "Rp" di teks template). Bulan seperti <code>JUN25</code> otomatis menjadi <code>JUN 2025</code>. Link sosial media sebaiknya ditulis langsung di teks template, kecuali template Anda memang memakai variabel untuk itu.</p>
-                        </td>
-                    </tr>
-                    <tr>
-                        <th scope="row"><label for="gwi_button_param">Isi tombol URL</label></th>
-                        <td>
-                            <select id="gwi_button_param" name="<?php echo esc_attr($opt); ?>[button_param]">
-                                <option value="" <?php selected($s['button_param'], ''); ?>>Tidak ada / tombol URL statis</option>
-                                <?php foreach (QiscusWhatsApp::fields() as $k => $label) { ?>
-                                    <option value="<?php echo esc_attr($k); ?>" <?php selected($s['button_param'], $k); ?>><?php echo esc_html($k . ' — ' . $label); ?></option>
-                                <?php } ?>
-                            </select>
-                            <p class="description">Untuk template dengan tombol URL dinamis, mis. <code><?php echo esc_html(home_url('/tagihan/')); ?>{{1}}</code> → pilih <code>va</code>, supaya tombol membuka halaman tagihan (KSE) siswa.</p>
+                            </ol>
+                            <p class="description">Tombol URL dinamis diisi No VA: <code><?php echo esc_html(home_url('/tagihan/')); ?>{{1}}</code>. Nominal otomatis 1.500.000, bulan <code>JUN25</code> menjadi <code>JUN 2025</code>.</p>
                         </td>
                     </tr>
                 </table>

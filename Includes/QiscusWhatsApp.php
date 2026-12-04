@@ -26,6 +26,15 @@ class QiscusWhatsApp
     const UNIQ_OPTION = 'uniq_wa';
 
     /**
+     * Urutan variabel template tagihan_kse ({{1}}..{{10}}), tetap seperti UNIQ Form:
+     * nama, kelas, No VA, bulan, nominal, lalu link Instagram, Facebook, TikTok, YouTube, website.
+     */
+    const VARIABLES = 'nama,kelas,va,bulan,rp,ig,fb,tk,yt,web';
+
+    /** Tombol "Lihat Tagihan": https://.../tagihan/{{1}} diisi No VA. */
+    const BUTTON_PARAM = 'va';
+
+    /**
      * Data yang bisa dipakai sebagai variabel template, urut {{1}}, {{2}}, ...
      */
     public static function fields(): array
@@ -69,9 +78,9 @@ class QiscusWhatsApp
             'template'    => '',
             'namespace'   => '',
             'language'    => 'id',
-            'variables'   => 'nama,kelas,va,bulan,rp',
+            'variables'   => self::VARIABLES,
             // isi variabel tombol URL dinamis, mis. https://.../tagihan/{{1}} -> No VA
-            'button_param' => '',
+            'button_param' => self::BUTTON_PARAM,
             // tombol "Chat Admin TU" di halaman KSE
             'admin_wa'     => '62811488314',
         ];
@@ -89,8 +98,13 @@ class QiscusWhatsApp
     public static function settings(): array
     {
         $saved = get_option(self::OPTION, []);
+        $s     = array_merge(self::defaults(), is_array($saved) ? $saved : []);
 
-        return array_merge(self::defaults(), is_array($saved) ? $saved : []);
+        // urutan variabel & isi tombol tidak lagi diatur dari halaman pengaturan
+        $s['variables']    = self::VARIABLES;
+        $s['button_param'] = self::BUTTON_PARAM;
+
+        return $s;
     }
 
     /** Pengaturan yang benar-benar dipakai untuk mengirim. */
@@ -145,15 +159,8 @@ class QiscusWhatsApp
         }
 
         // variabel: hanya nama field yang dikenal, urutan dipertahankan
-        $vars = array_filter(array_map('trim', explode(',', strtolower($out['variables']))));
-        $vars = array_values(array_filter($vars, function ($v) {
-            return array_key_exists($v, self::fields());
-        }));
-        $out['variables'] = $vars ? implode(',', $vars) : self::defaults()['variables'];
-
-        if ($out['button_param'] !== '' && ! array_key_exists($out['button_param'], self::fields())) {
-            $out['button_param'] = '';
-        }
+        $out['variables']    = self::VARIABLES;
+        $out['button_param'] = self::BUTTON_PARAM;
 
         return $out;
     }
@@ -543,7 +550,7 @@ class QiscusWhatsApp
             $n = (int) $detail['number_of_arguments'];
             if ($n !== $expected) {
                 $ok = false;
-                $add('error', 'Template punya ' . $n . ' variabel, plugin mengirim ' . $expected . ' (' . implode(', ', self::variable_keys($s)) . '). Samakan urutan variabel di pengaturan.');
+                $add('error', 'Template punya ' . $n . ' variabel, plugin mengirim ' . $expected . ' (' . implode(', ', self::variable_keys($s)) . '). Pakai template tagihan dengan ' . $expected . ' variabel dalam urutan itu.');
             } else {
                 $add('ok', 'Jumlah variabel cocok (' . $n . ').');
             }
@@ -566,7 +573,7 @@ class QiscusWhatsApp
                 $dynamicButtons++;
                 if ($i !== 0 || $s['button_param'] === '') {
                     $ok = false;
-                    $add('error', 'Tombol #' . ($i + 1) . ' berisi variabel (' . $bJson . '). Plugin hanya bisa mengisi variabel tombol URL pertama, dan "Isi tombol URL" harus dipilih di pengaturan.');
+                    $add('error', 'Tombol #' . ($i + 1) . ' berisi variabel (' . $bJson . '). Plugin hanya mengisi variabel pada tombol URL pertama.');
                 } else {
                     $add('ok', 'Tombol #1 URL dinamis diisi dengan ' . $s['button_param'] . ': ' . $bJson);
                 }
@@ -576,7 +583,7 @@ class QiscusWhatsApp
         }
         if ($s['button_param'] !== '' && $dynamicButtons === 0) {
             $ok = false;
-            $add('error', '"Isi tombol URL" diisi (' . $s['button_param'] . '), tetapi template tidak punya tombol URL dengan variabel. Kosongkan pilihan itu.');
+            $add('error', 'Template tidak punya tombol URL dinamis. Plugin mengirim No VA untuk tombol "Lihat Tagihan" (https://kalamkudusjayapura.sch.id/tagihan/{{1}}).');
         }
 
         if (! empty($detail['content'])) {
