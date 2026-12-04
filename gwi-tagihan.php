@@ -6,7 +6,7 @@
  * Plugin Name:       GwiTagihan
  * Plugin URI:
  * Description:       Tagihan Plugin
- * Version:           1.4.1
+ * Version:           1.5.0
  * Author:            niznet
  * Author URI:        https://niznet.my.id/
  * Text Domain:       gwi-tagihan
@@ -33,7 +33,7 @@ if ( defined( 'GWITAGIHAN_PATH' ) ) {
 }
 
 define( 'GWITAGIHAN_NAME', 'GwiTagihan' );
-define( 'GWITAGIHAN_VERSION', '1.4.1' );
+define( 'GWITAGIHAN_VERSION', '1.5.0' );
 define( 'GWITAGIHAN_PATH', plugin_dir_path( __FILE__ ) );
 define( 'GWITAGIHAN_URL', plugin_dir_url( __FILE__ ) );
 define( 'GWITAGIHAN_PREFIX', 'gwi_' );

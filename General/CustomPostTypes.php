@@ -28,6 +28,10 @@ class CustomPostTypes {
             'block_editor' => false,
             'menu_icon' => 'dashicons-media-spreadsheet',
             'exclude_from_search' => true,
+            // tidak ada halaman arsip /tagihan/ (daftar semua siswa) dan tidak lewat REST API
+            'has_archive'         => false,
+            'show_in_rest'        => false,
+            'show_in_nav_menus'   => false,
         ]);
 	}
 

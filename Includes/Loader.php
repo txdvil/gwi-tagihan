@@ -66,6 +66,7 @@ class Loader
         $shortcodes = new Shortcodes($this->plugin_name, $this->plugin_version);
         $taxonomies = new Taxonomies($this->plugin_name, $this->plugin_version);
         $filters = new GeneralFilters($this->plugin_name, $this->plugin_version);
+        $single_template = new \GwiTagihan\General\SingleTemplate();
 
         add_filter('do_shortcode_tag', function ($output, $tag, $attr) {
             return "<span style='display: none;' class='plubo-shortcode' data-tag='$tag'></span>" . $output;
