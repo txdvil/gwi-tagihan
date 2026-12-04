@@ -178,7 +178,7 @@
         </tr></table>
         <p style="margin:16px 0 0">Apabila penulisan nama siswa salah, harap konfirmasi melalui salah satu kontak di atas. Abaikan pemberitahuan ini jika sudah melunasi.</p>
         <p style="margin:12px 0 0">Atas perhatian dan kerja sama Bapak/Ibu, kami ucapkan terima kasih.</p>
-        <p style="margin:16px 0 0">Hormat kami,<br><strong style="color:#0F172A">Emilia Montolalu</strong><br><em>Head of Finance</em></p>
+        <p style="margin:16px 0 0">Hormat Kami,<br><strong style="color:#0F172A">Finance SKKKJ</strong></p>
       </td></tr>
     </table>
   </td></tr>
