@@ -22,6 +22,7 @@ class WhatsAppSettings
         add_action('admin_post_gwi_tagihan_wa_test', [$this, 'handle_test']);
         add_action('admin_post_gwi_tagihan_wa_check', [$this, 'handle_check']);
         add_action('admin_post_gwi_tagihan_wa_clear_log', [$this, 'handle_clear_log']);
+        add_action('admin_post_gwi_tagihan_wa_webhook', [$this, 'handle_webhook']);
     }
 
     public function register()
@@ -74,7 +75,7 @@ class WhatsAppSettings
         ];
         $data = array_merge($data, AjaxActions::social_defaults());
 
-        $result = QiscusWhatsApp::send($phone, QiscusWhatsApp::build_vars($data), 'TES', QiscusWhatsApp::build_button($data));
+        $result = QiscusWhatsApp::send($phone, QiscusWhatsApp::build_vars($data), 'TES', QiscusWhatsApp::build_button($data), ['batch' => 'TES', 'nama' => 'Kirim Tes']);
         set_transient('gwi_tagihan_wa_notice_' . get_current_user_id(), $result, 120);
 
         wp_safe_redirect($this->page_url(['tab' => 'uji', 'wa_test' => $result['ok'] ? 'ok' : 'fail']));
@@ -91,6 +92,19 @@ class WhatsAppSettings
         set_transient('gwi_tagihan_wa_check_' . get_current_user_id(), QiscusWhatsApp::check_template(), 300);
 
         wp_safe_redirect($this->page_url(['tab' => 'uji', 'wa_check' => 1]));
+        exit;
+    }
+
+    public function handle_webhook()
+    {
+        if (! current_user_can(self::CAP)) {
+            wp_die('Tidak diizinkan', 403);
+        }
+        check_admin_referer('gwi_tagihan_wa_webhook', '_wpnonce_hook');
+
+        set_transient('gwi_tagihan_wa_hook_' . get_current_user_id(), \GwiTagihan\Includes\WaWebhook::register(), 120);
+
+        wp_safe_redirect($this->page_url(['tab' => 'kredensial', 'wa_hook' => 1]));
         exit;
     }
 
@@ -159,6 +173,14 @@ class WhatsAppSettings
                 }
             }
 
+            if (isset($_GET['wa_hook'])) {
+                $h = get_transient('gwi_tagihan_wa_hook_' . $uid);
+                delete_transient('gwi_tagihan_wa_hook_' . $uid);
+                if ($h) {
+                    printf('<div class="notice notice-%s"><p><strong>Webhook:</strong> %s</p></div>', $h['ok'] ? 'success' : 'error', esc_html($h['message']));
+                }
+            }
+
             if (isset($_GET['wa_check'])) {
                 $c = get_transient('gwi_tagihan_wa_check_' . $uid);
                 delete_transient('gwi_tagihan_wa_check_' . $uid);
@@ -218,6 +240,24 @@ class WhatsAppSettings
                     <?php $text('channel_id', 'Channel ID', 'Integration → WhatsApp di dashboard Qiscus. Jika kosong dan memakai kredensial UNIQ Form, Channel ID UNIQ Form yang dipakai.'); ?>
                 </table>
 
+                <h2>Webhook status pesan</h2>
+                <p>Supaya status <em>sampai di HP</em>, <em>dibaca</em> dan <em>gagal</em> tampil di Log Kirim WA, Qiscus perlu mengirim status ke alamat ini:</p>
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row">Alamat webhook</th>
+                        <td>
+                            <input type="text" class="large-text code" readonly value="<?php echo esc_attr(\GwiTagihan\Includes\WaWebhook::url()); ?>" onclick="this.select()">
+                            <p class="description">
+                                <?php $reg = get_option('gwi_tagihan_wa_webhook_registered'); $last = \GwiTagihan\Includes\WaWebhook::last_event(); ?>
+                                <?php echo $reg ? 'Didaftarkan ke Qiscus ' . esc_html(mysql2date('j M Y, H:i', $reg)) . '. ' : 'Belum didaftarkan ke Qiscus. '; ?>
+                                <?php echo $last ? 'Status terakhir diterima ' . esc_html(mysql2date('j M Y, H:i', $last)) . '.' : 'Belum ada status yang diterima.'; ?>
+                            </p>
+                            <p><button type="submit" form="gwi-webhook-form" class="button">Pasang webhook ke Qiscus</button></p>
+                            <p class="description">Satu channel WhatsApp hanya punya satu alamat webhook. Jika channel ini sudah dipakai chatbot atau sistem lain, isi alamat lamanya di bawah supaya tetap menerima data.</p>
+                        </td>
+                    </tr>
+                    <?php $text('forward_url', 'Teruskan juga ke (opsional)', 'Semua data webhook dari Qiscus diteruskan ke alamat ini, mis. webhook chatbot yang sudah ada.'); ?>
+                </table>
                 </div>
 
                 <div class="gwi-tab" data-tab="template">
@@ -254,6 +294,10 @@ class WhatsAppSettings
                 </div>
 
                 <div class="gwi-save"><?php submit_button('Simpan Pengaturan'); ?></div>
+            </form>
+            <form id="gwi-webhook-form" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" method="POST" style="display:none">
+                <input type="hidden" name="action" value="gwi_tagihan_wa_webhook">
+                <?php wp_nonce_field('gwi_tagihan_wa_webhook', '_wpnonce_hook', false); ?>
             </form>
 
             <div class="gwi-tab" data-tab="uji">

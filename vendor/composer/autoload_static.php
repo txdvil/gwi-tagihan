@@ -423,6 +423,8 @@ class ComposerStaticInit29dec019cf83685bc5a42ad95b13b133
         'GwiTagihan\\Includes\\TagihanStats' => __DIR__ . '/../..' . '/Includes/TagihanStats.php',
         'GwiTagihan\\Includes\\TagihanData' => __DIR__ . '/../..' . '/Includes/TagihanData.php',
         'GwiTagihan\\General\\SingleTemplate' => __DIR__ . '/../..' . '/General/SingleTemplate.php',
+        'GwiTagihan\\Includes\\WaMessageLog' => __DIR__ . '/../..' . '/Includes/WaMessageLog.php',
+        'GwiTagihan\\Includes\\WaWebhook' => __DIR__ . '/../..' . '/Includes/WaWebhook.php',
         'GwiTagihan\\Includes\\Languages' => __DIR__ . '/../..' . '/Includes/Languages.php',
         'GwiTagihan\\Includes\\QiscusWhatsApp' => __DIR__ . '/../..' . '/Includes/QiscusWhatsApp.php',
         'GwiTagihan\\Includes\\Loader' => __DIR__ . '/../..' . '/Includes/Loader.php',

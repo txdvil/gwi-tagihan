@@ -325,6 +325,8 @@ class AjaxActions
 
         $wa_settings = QiscusWhatsApp::settings();
         $email       = new EmailBroadcast();
+        // satu pengiriman = satu kelompok di Log Kirim WA
+        $batch       = substr($token, 0, 12);
 
         foreach ($job['batches'][$job['current']] as $row) {
             $data     = self::normalize_row($row);
@@ -344,12 +346,13 @@ class AjaxActions
                     }
 
                     // setiap baris membangun parameternya sendiri, tidak ada sisa dari baris sebelumnya
-                    $send = function () use ($data, $wa_settings) {
+                    $send = function () use ($data, $wa_settings, $batch) {
                         return QiscusWhatsApp::send(
                             $data['phone'],
                             QiscusWhatsApp::build_vars($data, $wa_settings),
                             (string) $data['va'],
-                            QiscusWhatsApp::build_button($data, $wa_settings)
+                            QiscusWhatsApp::build_button($data, $wa_settings),
+                            ['batch' => $batch, 'nama' => (string) $data['nama']]
                         );
                     };
                     $res = $send();

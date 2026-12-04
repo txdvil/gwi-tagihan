@@ -6,4 +6,7 @@
   <div class="p-6 mb-8 bg-white rounded-sm shadow-lg">
     @include('tools.broadcast')
   </div>
+  <div id="gwi-log" class="mb-8">
+    {!! \GwiTagihan\Includes\WaMessageLog::render_admin() !!}
+  </div>
 </div>

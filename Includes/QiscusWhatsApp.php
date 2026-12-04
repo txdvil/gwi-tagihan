@@ -83,6 +83,8 @@ class QiscusWhatsApp
             'button_param' => self::BUTTON_PARAM,
             // tombol "Chat Admin TU" di halaman KSE
             'admin_wa'     => '62811488314',
+            // payload webhook juga diteruskan ke URL ini (mis. chatbot yang sudah ada)
+            'forward_url'  => '',
         ];
     }
 
@@ -159,6 +161,7 @@ class QiscusWhatsApp
         }
 
         // variabel: hanya nama field yang dikenal, urutan dipertahankan
+        $out['forward_url']  = esc_url_raw($out['forward_url']);
         $out['variables']    = self::VARIABLES;
         $out['button_param'] = self::BUTTON_PARAM;
 
@@ -268,7 +271,7 @@ class QiscusWhatsApp
      *
      * @return array ['ok' => bool, 'message' => string]
      */
-    public static function send(string $phone, array $vars, string $ref = '', string $button = ''): array
+    public static function send(string $phone, array $vars, string $ref = '', string $button = '', array $info = []): array
     {
         $s     = self::effective();
         $phone = self::normalize_phone($phone);
@@ -300,6 +303,7 @@ class QiscusWhatsApp
         }
 
         self::log($phone, $ref, $result);
+        WaMessageLog::record($phone, $ref, $result, $info);
 
         return $result;
     }
@@ -374,7 +378,7 @@ class QiscusWhatsApp
         if ($code >= 200 && $code < 300 && empty($json['errors']) && empty($json['error'])) {
             $id = $json['messages'][0]['id'] ?? '';
 
-            return ['ok' => true, 'message' => 'Diterima Qiscus' . ($id ? ' (id ' . $id . ')' : ' (HTTP ' . $code . ')')];
+            return ['ok' => true, 'wamid' => (string) $id, 'message' => 'Diterima Qiscus' . ($id ? ' (id ' . $id . ')' : ' (HTTP ' . $code . ')')];
         }
 
         return ['ok' => false, 'message' => 'HTTP ' . $code . ' - ' . self::error_text($code, $json, $raw)];
