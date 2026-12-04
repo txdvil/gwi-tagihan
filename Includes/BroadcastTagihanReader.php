@@ -69,27 +69,51 @@ class BroadcastTagihanReader
 
     public array $data = [];
 
+    /** Jumlah baris data per sheet, mis. ['FAM_1' => 60]. */
+    public array $sheetCounts = [];
+
+    /** Semua sheet dibaca; sheet tanpa header atau kosong dilewati. */
     public function __construct(string $filePath)
     {
         $reader = new Reader();
         $this->reader = $reader;
-
         $reader->open($filePath);
 
-        $this->rows = $this->getRows();
-        $this->headers = $this->getHeaders();
+        $type = null;
 
-        // Decide which header identifiers to use
-        $headerCount = count($this->headers);
-        if ($headerCount <= count($this->whatsappHeaderIdentifiers)) {
-            $this->type = 'whatsapp';
-            $this->headerIdentifiers = $this->whatsappHeaderIdentifiers;
-        } else {
-            $this->type = 'email';
-            $this->headerIdentifiers = $this->emailHeaderIdentifiers;
+        foreach ($reader->getSheets() as $index => $sheet) {
+            if (!$reader->changeSheet($index)) {
+                continue;
+            }
+
+            $this->rows = $this->getRows();
+            if (!$this->rows) {
+                continue;
+            }
+
+            $this->headers = $this->getHeaders();
+            if (!$this->headers) {
+                continue;
+            }
+
+            // jenis file ditentukan dari sheet pertama yang berisi header
+            if ($type === null) {
+                $type = count($this->headers) <= count($this->whatsappHeaderIdentifiers) ? 'whatsapp' : 'email';
+                $this->type = $type;
+                $this->headerIdentifiers = $type === 'whatsapp' ? $this->whatsappHeaderIdentifiers : $this->emailHeaderIdentifiers;
+            }
+
+            $sheetName = method_exists($sheet, 'getName') ? (string) $sheet->getName() : 'Sheet ' . ($index + 1);
+            $rows = $this->getData($sheetName);
+            if ($rows) {
+                $this->sheetCounts[$sheetName] = count($rows);
+                $this->data = array_merge($this->data, $rows);
+            }
         }
 
-        $this->data = $this->getData();
+        if ($type === null) {
+            $this->type = 'whatsapp';
+        }
 
         $reader->close();
     }
@@ -102,40 +126,38 @@ class BroadcastTagihanReader
             $rows[] = $row;
         }
 
-        return array_filter($rows, function ($row) {
-            return !empty($row);
-        });
+        return $rows;
     }
 
     public function getHeaders(): array
     {
-        return array_filter($this->rows[0]);
+        return array_filter($this->rows[0] ?? [], function ($v) {
+            return trim((string) $v) !== '';
+        });
     }
 
-    public function getData(): array
+    public function getData(string $sheetName = ''): array
     {
         $data = [];
 
         foreach ($this->rows as $index => $row) {
-            if ($index === 0) {
+            if ($index === 0 || empty($row)) {
                 continue;
             }
 
             $mappedRow = $this->mapRow($row);
-            if (!empty($mappedRow)) {
-                $data[] = $mappedRow;
+
+            // baris tanpa VA (mis. hanya berisi link sosial media) dilewati
+            if (empty($mappedRow['va'])) {
+                continue;
             }
-        }
+            if ($this->type === 'whatsapp' && empty($mappedRow['phone_number'])) {
+                continue;
+            }
 
-        // remove any row that doesn't have phone_number or va
-        $data = array_filter($data, function ($row) {
-            return !empty($row['va']);
-        });
-
-        if ($this->type === 'whatsapp') {
-            $data = array_filter($data, function ($row) {
-                return !empty($row['phone_number']);
-            });
+            $mappedRow['_sheet'] = $sheetName;
+            $mappedRow['_row'] = $index + 1;
+            $data[] = $mappedRow;
         }
 
         return $data;
@@ -147,6 +169,11 @@ class BroadcastTagihanReader
 
         foreach ($row as $index => $value) {
             if (isset($this->headerIdentifiers[$index])) {
+                $value = is_string($value) ? trim($value) : $value;
+                // ekspor Qontak mengisi kolom kosong dengan teks "null"
+                if (is_string($value) && strtolower($value) === 'null') {
+                    $value = '';
+                }
                 $mappedRow[$this->headerIdentifiers[$index]] = $value;
             }
         }

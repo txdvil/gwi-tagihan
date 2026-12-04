@@ -258,6 +258,7 @@ class AjaxActions
         set_time_limit(0);
 
         $title      = sanitize_text_field(wp_unslash($_POST['title'] ?? ''));
+        $dry_run    = ! empty($_POST['dry_run']);
         $send_wa    = ! empty($_POST['send_wa']);
         $send_email = ! empty($_POST['send_email']);
 
@@ -267,7 +268,7 @@ class AjaxActions
 
         try {
             $reader = new BroadcastTagihanReader($this->uploaded_xlsx());
-            $data   = $reader->getData();
+            $data   = $reader->data;
             $type   = $reader->type;
         } catch (\Throwable $e) {
             wp_send_json_error(['message' => 'File tidak bisa dibaca: ' . $e->getMessage()]);
@@ -280,6 +281,10 @@ class AjaxActions
         // file format WhatsApp tidak punya kolom email
         if ($type !== 'email') {
             $send_email = false;
+        }
+
+        if ($dry_run) {
+            wp_send_json_error(['message' => self::simulate($data, $reader->sheetCounts, $send_wa, $send_email)]);
         }
 
         [$token, $job] = $this->create_job('broadcast', $data, 10, [
@@ -317,7 +322,12 @@ class AjaxActions
                     $problems[] = 'WA: nomor kosong';
                 } else {
                     // setiap baris membangun parameternya sendiri, tidak ada sisa dari baris sebelumnya
-                    $res = QiscusWhatsApp::send($data['phone'], QiscusWhatsApp::build_vars($data, $wa_settings), (string) $data['va']);
+                    $res = QiscusWhatsApp::send(
+                        $data['phone'],
+                        QiscusWhatsApp::build_vars($data, $wa_settings),
+                        (string) $data['va'],
+                        QiscusWhatsApp::build_button($data, $wa_settings)
+                    );
                     if (! $res['ok']) {
                         $problems[] = 'WA: ' . $res['message'];
                     }
@@ -340,7 +350,7 @@ class AjaxActions
 
             if ($problems) {
                 $job['errors'][] = [
-                    'row'     => ($row['no'] ?? '') !== '' ? $row['no'] : $data['va'],
+                    'row'     => self::row_label($row),
                     'message' => $data['nama'] . ' (VA ' . $data['va'] . ') — ' . implode('; ', $problems),
                 ];
             } else {
@@ -350,6 +360,82 @@ class AjaxActions
 
         $job['current']++;
         $this->respond($token, $job);
+    }
+
+    private static function row_label(array $row): string
+    {
+        if (! empty($row['_sheet'])) {
+            return $row['_sheet'] . ' baris ' . ($row['_row'] ?? '?');
+        }
+
+        return (string) (($row['no'] ?? '') !== '' ? $row['no'] : ($row['va'] ?? '?'));
+    }
+
+    /** Link sosial media bawaan bila kolom di file kosong. */
+    public static function social_defaults(): array
+    {
+        return [
+            'ig'  => 'https://www.instagram.com/skkkjayapura/',
+            'fb'  => 'https://www.facebook.com/kalamkudusjayapuraschid',
+            'tw'  => 'https://www.twitter.com/skkkjayapura',
+            'tk'  => 'https://www.tiktok.com/@skkkjayapura',
+            'yt'  => 'https://www.youtube.com/c/SKKKJayapura',
+            'web' => home_url('/'),
+        ];
+    }
+
+    /**
+     * Ringkasan tanpa mengirim apa pun: jumlah penerima, masalah data, contoh isi pesan.
+     */
+    private static function simulate(array $rows, array $sheetCounts, bool $send_wa, bool $send_email): string
+    {
+        $s        = QiscusWhatsApp::settings();
+        $keys     = QiscusWhatsApp::variable_keys($s);
+        $badPhone = [];
+        $badEmail = 0;
+        $phones   = [];
+
+        foreach ($rows as $row) {
+            $d = self::normalize_row($row);
+            $p = QiscusWhatsApp::normalize_phone($d['phone']);
+            if (strlen($p) < 9) {
+                $badPhone[] = self::row_label($row);
+            } else {
+                $phones[$p] = true;
+            }
+            if ($send_email && ! is_email($d['email_ortu'])) {
+                $badEmail++;
+            }
+        }
+
+        $parts   = [];
+        $parts[] = 'SIMULASI — belum ada pesan yang dikirim.';
+        $sheets  = [];
+        foreach ($sheetCounts as $name => $n) {
+            $sheets[] = $name . ': ' . $n;
+        }
+        $parts[] = count($rows) . ' baris data (' . implode(', ', $sheets) . '), ' . count($phones) . ' nomor WA berbeda.';
+        $parts[] = 'Akan dikirim lewat: ' . implode(' + ', array_filter([$send_wa ? 'WhatsApp' : '', $send_email ? 'Email' : ''])) . '.';
+        if ($send_wa && $badPhone) {
+            $parts[] = count($badPhone) . ' nomor WA tidak valid: ' . implode(', ', array_slice($badPhone, 0, 10)) . (count($badPhone) > 10 ? ', ...' : '') . '.';
+        }
+        if ($send_email && $badEmail) {
+            $parts[] = $badEmail . ' baris tanpa email yang valid.';
+        }
+
+        $first = self::normalize_row(reset($rows));
+        $vars  = QiscusWhatsApp::build_vars($first, $s);
+        $shown = [];
+        foreach ($vars as $i => $v) {
+            $shown[] = '{{' . ($i + 1) . '}} ' . ($keys[$i] ?? '?') . ' = ' . $v;
+        }
+        $parts[] = 'Contoh baris pertama (' . self::row_label(reset($rows)) . '): ' . implode(' | ', $shown);
+        $btn = QiscusWhatsApp::build_button($first, $s);
+        if ($btn !== '') {
+            $parts[] = 'Tombol URL: {{1}} = ' . $btn;
+        }
+
+        return implode(' ', $parts);
     }
 
     /**
@@ -387,6 +473,11 @@ class AjaxActions
         }
         $email_params['bank'] = $bank;
 
+        $social = [];
+        foreach (self::social_defaults() as $key => $default) {
+            $social[$key] = trim((string) $get($key)) !== '' ? trim((string) $get($key)) : $default;
+        }
+
         return [
             'va'                => $va,
             'nama'              => trim((string) $get('nama')),
@@ -401,6 +492,6 @@ class AjaxActions
             'phone'             => trim((string) $get('phone_number')),
             'email_ortu'        => trim((string) $get('email_ortu')),
             'email_params'      => $email_params,
-        ];
+        ] + $social;
     }
 }

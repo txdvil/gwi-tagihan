@@ -71,8 +71,9 @@ class WhatsAppSettings
             'jumlah_kewajiban'  => '1500000',
             'jumlah_pembayaran' => '0',
         ];
+        $data = array_merge($data, AjaxActions::social_defaults());
 
-        $result = QiscusWhatsApp::send($phone, QiscusWhatsApp::build_vars($data), 'TES');
+        $result = QiscusWhatsApp::send($phone, QiscusWhatsApp::build_vars($data), 'TES', QiscusWhatsApp::build_button($data));
         set_transient('gwi_tagihan_wa_notice_' . get_current_user_id(), $result, 120);
 
         wp_safe_redirect($this->page_url(['wa_test' => $result['ok'] ? 'ok' : 'fail']));
@@ -222,7 +223,19 @@ class WhatsAppSettings
                                     <li><code><?php echo esc_html($k); ?></code> — <?php echo esc_html($label); ?></li>
                                 <?php } ?>
                             </ul>
-                            <p class="description">Nominal (rp, tunggakan, dll.) otomatis diformat 1.500.000. Link Instagram/Facebook/website sebaiknya ditulis langsung di teks template.</p>
+                            <p class="description">Nominal (rp, tunggakan, dll.) otomatis diformat 1.500.000 (tulis "Rp" di teks template). Bulan seperti <code>JUN25</code> otomatis menjadi <code>JUN 2025</code>. Link sosial media sebaiknya ditulis langsung di teks template, kecuali template Anda memang memakai variabel untuk itu.</p>
+                        </td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="gwi_button_param">Isi tombol URL</label></th>
+                        <td>
+                            <select id="gwi_button_param" name="<?php echo esc_attr($opt); ?>[button_param]">
+                                <option value="" <?php selected($s['button_param'], ''); ?>>Tidak ada / tombol URL statis</option>
+                                <?php foreach (QiscusWhatsApp::fields() as $k => $label) { ?>
+                                    <option value="<?php echo esc_attr($k); ?>" <?php selected($s['button_param'], $k); ?>><?php echo esc_html($k . ' — ' . $label); ?></option>
+                                <?php } ?>
+                            </select>
+                            <p class="description">Untuk template dengan tombol URL dinamis, mis. <code><?php echo esc_html(home_url('/tagihan/')); ?>{{1}}</code> → pilih <code>va</code>, supaya tombol membuka halaman tagihan (KSE) siswa.</p>
                         </td>
                     </tr>
                 </table>

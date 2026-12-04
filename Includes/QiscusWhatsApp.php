@@ -41,6 +41,12 @@ class QiscusWhatsApp
             'tunggakan'         => 'Tunggakan (file format email)',
             'jumlah_kewajiban'  => 'Jumlah kewajiban (file format email)',
             'jumlah_pembayaran' => 'Jumlah pembayaran (file format email)',
+            'ig'                => 'Link Instagram (kolom ig, file format WhatsApp)',
+            'fb'                => 'Link Facebook (kolom fb)',
+            'tw'                => 'Link Twitter/X (kolom tw)',
+            'tk'                => 'Link TikTok (kolom tk)',
+            'yt'                => 'Link YouTube (kolom yt)',
+            'web'               => 'Link website (kolom web)',
         ];
     }
 
@@ -64,6 +70,8 @@ class QiscusWhatsApp
             'namespace'   => '',
             'language'    => 'id',
             'variables'   => 'nama,kelas,va,bulan,rp',
+            // isi variabel tombol URL dinamis, mis. https://.../tagihan/{{1}} -> No VA
+            'button_param' => '',
         ];
     }
 
@@ -141,6 +149,10 @@ class QiscusWhatsApp
         }));
         $out['variables'] = $vars ? implode(',', $vars) : self::defaults()['variables'];
 
+        if ($out['button_param'] !== '' && ! array_key_exists($out['button_param'], self::fields())) {
+            $out['button_param'] = '';
+        }
+
         return $out;
     }
 
@@ -175,12 +187,37 @@ class QiscusWhatsApp
         return $value === '' ? '-' : $value;
     }
 
-    /** 1500000 -> 1.500.000 ; teks dibiarkan. */
+    /**
+     * Nominal -> 1.500.000 (tanpa "Rp", tulis "Rp" di teks template).
+     * Menerima 1500000, "1,500,000", "Rp 1.100.000", "Rp. 990.000".
+     */
     public static function format_amount($value): string
     {
-        $raw = trim(str_replace(['Rp.', 'Rp', ' '], '', (string) $value));
-        if ($raw !== '' && is_numeric(str_replace(',', '', $raw))) {
-            return number_format((float) str_replace(',', '', $raw), 0, ',', '.');
+        $raw = trim(preg_replace('/^rp\.?/i', '', trim((string) $value)));
+        $raw = str_replace(' ', '', $raw);
+
+        if (preg_match('/^-?\d{1,3}(\.\d{3})+(,\d+)?$/', $raw)) {
+            // format Indonesia: titik ribuan, koma desimal
+            $raw = str_replace(['.', ','], ['', '.'], $raw);
+        } elseif (preg_match('/^-?\d{1,3}(,\d{3})+(\.\d+)?$/', $raw)) {
+            $raw = str_replace(',', '', $raw);
+        }
+
+        if ($raw !== '' && is_numeric($raw)) {
+            return number_format(round((float) $raw), 0, ',', '.');
+        }
+
+        return trim((string) $value);
+    }
+
+    /** "JUN25" / "jun 2025" / "SEP23" -> "JUN 2025"; selain itu dibiarkan. */
+    public static function format_month($value): string
+    {
+        $v = strtoupper(trim((string) $value));
+        if (preg_match('/^([A-Z]{3,9})[\s\-\/]*(\d{2}|\d{4})$/', $v, $m)) {
+            $year = strlen($m[2]) === 2 ? '20' . $m[2] : $m[2];
+
+            return $m[1] . ' ' . $year;
         }
 
         return trim((string) $value);
@@ -197,10 +234,24 @@ class QiscusWhatsApp
         foreach (self::variable_keys($s) as $key) {
             $val    = $data[$key] ?? '';
             $val    = in_array($key, $money, true) ? self::format_amount($val) : $val;
+            $val    = $key === 'bulan' ? self::format_month($val) : $val;
             $vars[] = self::clean_param($val);
         }
 
         return $vars;
+    }
+
+    /** Nilai variabel tombol URL dinamis, atau '' jika tidak dipakai. */
+    public static function build_button(array $data, array $s = null): string
+    {
+        $s   = $s ?: self::settings();
+        $key = (string) ($s['button_param'] ?? '');
+
+        if ($key === '') {
+            return '';
+        }
+
+        return rawurlencode(trim((string) ($data[$key] ?? '')));
     }
 
     /**
@@ -208,7 +259,7 @@ class QiscusWhatsApp
      *
      * @return array ['ok' => bool, 'message' => string]
      */
-    public static function send(string $phone, array $vars, string $ref = ''): array
+    public static function send(string $phone, array $vars, string $ref = '', string $button = ''): array
     {
         $s     = self::effective();
         $phone = self::normalize_phone($phone);
@@ -232,8 +283,11 @@ class QiscusWhatsApp
         if (! $result && strlen($phone) < 9) {
             $result = ['ok' => false, 'message' => 'Nomor WA tidak valid'];
         }
+        if (! $result && $s['button_param'] !== '' && $button === '') {
+            $result = ['ok' => false, 'message' => 'Variabel tombol (' . $s['button_param'] . ') kosong'];
+        }
         if (! $result) {
-            $result = self::request($s, $phone, $vars);
+            $result = self::request($s, $phone, $vars, $button);
         }
 
         self::log($phone, $ref, $result);
@@ -241,7 +295,7 @@ class QiscusWhatsApp
         return $result;
     }
 
-    private static function request(array $s, string $phone, array $vars): array
+    private static function request(array $s, string $phone, array $vars, string $button = ''): array
     {
         $url = sprintf(
             '%s/whatsapp/v1/%s/%s/messages',
@@ -250,6 +304,24 @@ class QiscusWhatsApp
             rawurlencode($s['channel_id'])
         );
 
+        $components = [
+            [
+                'type'       => 'body',
+                'parameters' => array_map(function ($text) {
+                    return ['type' => 'text', 'text' => (string) $text];
+                }, array_values($vars)),
+            ],
+        ];
+
+        if ($button !== '') {
+            $components[] = [
+                'type'       => 'button',
+                'sub_type'   => 'url',
+                'index'      => '0',
+                'parameters' => [['type' => 'text', 'text' => $button]],
+            ];
+        }
+
         $body = wp_json_encode([
             'to'       => $phone,
             'type'     => 'template',
@@ -257,14 +329,7 @@ class QiscusWhatsApp
                 'namespace'  => $s['namespace'],
                 'name'       => $s['template'],
                 'language'   => ['policy' => 'deterministic', 'code' => $s['language']],
-                'components' => [
-                    [
-                        'type'       => 'body',
-                        'parameters' => array_map(function ($text) {
-                            return ['type' => 'text', 'text' => (string) $text];
-                        }, array_values($vars)),
-                    ],
-                ],
+                'components' => $components,
             ],
         ]);
 
@@ -492,14 +557,24 @@ class QiscusWhatsApp
             $add('error', 'Header template berisi variabel. Plugin hanya mengisi variabel di isi pesan.');
         }
 
+        $dynamicButtons = 0;
         foreach ((array) ($detail['buttons'] ?? []) as $i => $b) {
             $bJson = is_array($b) ? wp_json_encode($b) : (string) $b;
             if (strpos($bJson, '{{') !== false) {
-                $ok = false;
-                $add('error', 'Tombol #' . ($i + 1) . ' berisi variabel. Pakai URL statis.');
+                $dynamicButtons++;
+                if ($i !== 0 || $s['button_param'] === '') {
+                    $ok = false;
+                    $add('error', 'Tombol #' . ($i + 1) . ' berisi variabel (' . $bJson . '). Plugin hanya bisa mengisi variabel tombol URL pertama, dan "Isi tombol URL" harus dipilih di pengaturan.');
+                } else {
+                    $add('ok', 'Tombol #1 URL dinamis diisi dengan ' . $s['button_param'] . ': ' . $bJson);
+                }
             } else {
                 $add('info', 'Tombol #' . ($i + 1) . ': ' . $bJson);
             }
+        }
+        if ($s['button_param'] !== '' && $dynamicButtons === 0) {
+            $ok = false;
+            $add('error', '"Isi tombol URL" diisi (' . $s['button_param'] . '), tetapi template tidak punya tombol URL dengan variabel. Kosongkan pilihan itu.');
         }
 
         if (! empty($detail['content'])) {
