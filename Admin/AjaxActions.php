@@ -24,6 +24,12 @@ class AjaxActions
 
     const JOB_TTL = 6 * HOUR_IN_SECONDS;
 
+    /** Jeda minimal (detik) antar pesan WA ke nomor yang sama. */
+    const PAIR_GAP = 6.5;
+
+    /** Tunggu (detik) sebelum coba ulang setelah error 131056. */
+    const PAIR_RETRY_WAIT = 10;
+
     protected $plugin_name;
     protected $plugin_version;
 
@@ -287,6 +293,9 @@ class AjaxActions
             wp_send_json_error(['message' => self::simulate($data, $reader->sheetCounts, $send_wa, $send_email)]);
         }
 
+        // kakak-adik dengan nomor sama dijauhkan urutannya (batas Meta per penerima)
+        $data = self::spread_same_phone($data);
+
         [$token, $job] = $this->create_job('broadcast', $data, 10, [
             'title'      => $title,
             'file_type'  => $type,
@@ -321,13 +330,33 @@ class AjaxActions
                 if ($data['phone'] === '') {
                     $problems[] = 'WA: nomor kosong';
                 } else {
+                    $phoneKey = QiscusWhatsApp::normalize_phone($data['phone']);
+                    $lastSent = $job['last_sent'][$phoneKey] ?? 0;
+
+                    // jeda ke nomor yang baru saja dikirimi (pair rate limit Meta ~1 pesan / 6 detik)
+                    $wait = self::PAIR_GAP - (microtime(true) - $lastSent);
+                    if ($wait > 0) {
+                        usleep((int) ($wait * 1000000));
+                    }
+
                     // setiap baris membangun parameternya sendiri, tidak ada sisa dari baris sebelumnya
-                    $res = QiscusWhatsApp::send(
-                        $data['phone'],
-                        QiscusWhatsApp::build_vars($data, $wa_settings),
-                        (string) $data['va'],
-                        QiscusWhatsApp::build_button($data, $wa_settings)
-                    );
+                    $send = function () use ($data, $wa_settings) {
+                        return QiscusWhatsApp::send(
+                            $data['phone'],
+                            QiscusWhatsApp::build_vars($data, $wa_settings),
+                            (string) $data['va'],
+                            QiscusWhatsApp::build_button($data, $wa_settings)
+                        );
+                    };
+                    $res = $send();
+
+                    // error 131056 = terlalu cepat ke nomor yang sama: tunggu lalu coba sekali lagi
+                    if (! $res['ok'] && strpos($res['message'], '131056') !== false) {
+                        sleep(self::PAIR_RETRY_WAIT);
+                        $res = $send();
+                    }
+
+                    $job['last_sent'][$phoneKey] = microtime(true);
                     if (! $res['ok']) {
                         $problems[] = 'WA: ' . $res['message'];
                     }
@@ -360,6 +389,36 @@ class AjaxActions
 
         $job['current']++;
         $this->respond($token, $job);
+    }
+
+    /**
+     * Urutkan ulang supaya baris dengan nomor WA yang sama tidak berdekatan:
+     * semua anak pertama tiap nomor dulu, lalu anak kedua, dst.
+     * Urutan asli di dalam tiap putaran tetap dipertahankan.
+     */
+    public static function spread_same_phone(array $rows): array
+    {
+        $rounds = [];
+        $seen   = [];
+
+        foreach (array_values($rows) as $row) {
+            $key = QiscusWhatsApp::normalize_phone($row['phone_number'] ?? '');
+            $n   = $key === '' ? 0 : ($seen[$key] ?? 0);
+            if ($key !== '') {
+                $seen[$key] = $n + 1;
+            }
+            $rounds[$n][] = $row;
+        }
+
+        ksort($rounds);
+        $out = [];
+        foreach ($rounds as $round) {
+            foreach ($round as $row) {
+                $out[] = $row;
+            }
+        }
+
+        return $out;
     }
 
     private static function row_label(array $row): string
@@ -415,6 +474,10 @@ class AjaxActions
             $sheets[] = $name . ': ' . $n;
         }
         $parts[] = count($rows) . ' baris data (' . implode(', ', $sheets) . '), ' . count($phones) . ' nomor WA berbeda.';
+        $shared = count($rows) - count($phones) - count($badPhone);
+        if ($send_wa && $shared > 0) {
+            $parts[] = 'Ada nomor yang menerima lebih dari satu tagihan (kakak-adik): pesannya dikirim terpisah per anak, diberi jarak beberapa detik.';
+        }
         $parts[] = 'Akan dikirim lewat: ' . implode(' + ', array_filter([$send_wa ? 'WhatsApp' : '', $send_email ? 'Email' : ''])) . '.';
         if ($send_wa && $badPhone) {
             $parts[] = count($badPhone) . ' nomor WA tidak valid: ' . implode(', ', array_slice($badPhone, 0, 10)) . (count($badPhone) > 10 ? ', ...' : '') . '.';
