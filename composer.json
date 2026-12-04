@@ -1,0 +1,53 @@
+{
+  "name": "iniznet/gwi-tagihan",
+  "type": "template",
+  "description": "A WordPress plugin made with PluBo",
+  "keywords": [
+    "plugin",
+    "wordpress",
+    "boilerplate",
+    "wp"
+  ],
+  "homepage": "https://github.com/joanrodas/plubo",
+  "license": "GPL-3.0+",
+  "authors": [
+    {
+      "name": "Joan Rodas Cusidó",
+      "email": "joan@sirvelia.com",
+      "homepage": "https://sirvelia.com",
+      "role": "Developer"
+    }
+  ],
+  "autoload": {
+    "files": ["vendor/cmb2/cmb2/init.php"],
+    "psr-4": {
+      "GwiTagihan\\": ""
+    }
+  },
+  "repositories": [
+    {
+        "type": "git",
+        "url": "https://github.com/iniznet/WPDB-Table-Builder.git"
+    }
+  ],
+  "require": {
+    "php": ">=7.4",
+    "jenssegers/blade": "1.4.0",
+    "joanrodas/plubo-routes": "0.5.2",
+    "joanrodas/plubo-roles": "0.1.2",
+    "johnbillion/extended-cpts": "^5.0",
+    "pinkcrab/table_builder": "dev-master as 1.1.0",
+    "pinkcrab/wp-db-migrations": "^1.0",
+    "cmb2/cmb2": "^2.10",
+    "aspera/xlsx-reader": "^1.0"
+  },
+  "scripts": {
+    "post-create-project-cmd": [
+      "chmod +x plubo.sh && ./plubo.sh",
+      "chmod +x plubo && php -f plubo init"
+    ],
+    "zip": [
+      "PLUGIN_DIR=${PWD##*/} && cd .. && zip -r $PLUGIN_DIR/$PLUGIN_DIR.zip $PLUGIN_DIR -x $PLUGIN_DIR/plubo $PLUGIN_DIR/plubo.sh $PLUGIN_DIR/package.json $PLUGIN_DIR/package-lock.json $PLUGIN_DIR/composer.json $PLUGIN_DIR/composer.lock $PLUGIN_DIR/tailwind.config.js $PLUGIN_DIR/yarn.lock $PLUGIN_DIR/.git/\\* $PLUGIN_DIR/.gitignore $PLUGIN_DIR/.eslintrc.js $PLUGIN_DIR/.stylelintrc.js $PLUGIN_DIR/.editorconfig $PLUGIN_DIR/vendor/\\* $PLUGIN_DIR/node_modules/\\*"
+    ]
+  }
+}

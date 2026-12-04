@@ -1,0 +1,34 @@
+label {
+  color: #536477;
+  font-weight: bold;
+}
+
+.callout {
+  margin: 0 0 20px 0;
+  padding: 15px 30px 15px 15px;
+  border-left: 5px solid #eee;
+}
+
+.callout.callout-info {
+  border-color: #536477;
+}
+
+.bg-callout-info {
+  background-color: #f3f4f5;
+}
+
+.nav-tabs .nav-link {
+  background: #ddd;
+  color: #767676;
+  box-shadow: inset 0 -3px 3px rgb(0 0 0 / 5%);
+}
+
+.nav-tabs .nav-link:hover {
+  background-color: #09223d;
+  color: #fff;
+}
+
+.nav-tabs .nav-link.active {
+  background-color: #07294d;
+  color: #fff;
+}

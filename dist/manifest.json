@@ -1,0 +1,7 @@
+{
+  "app.css": "/app.css",
+  "app.js": "/app.js",
+  "front.css": "/front.css",
+  "search.js": "/search.js",
+  ".gitkeep": "/.gitkeep"
+}

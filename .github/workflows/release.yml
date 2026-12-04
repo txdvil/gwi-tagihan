@@ -1,0 +1,71 @@
+name: Rilis plugin
+
+# Naikkan "Version:" dan GWITAGIHAN_VERSION di gwi-tagihan.php lalu push ke main.
+# Jika tag v<versi> belum ada, workflow ini membuat rilis GitHub
+# beserta aset gwi-tagihan.zip, yang dipakai situs WordPress untuk update otomatis.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Baca versi plugin
+        id: ver
+        run: |
+          VERSION=$(grep -m1 -E '^\s*\*\s*Version:' gwi-tagihan.php | sed -E 's/.*Version:\s*//' | tr -d '[:space:]')
+          CONST=$(grep -m1 "'GWITAGIHAN_VERSION'" gwi-tagihan.php | sed -E "s/.*'GWITAGIHAN_VERSION',\s*'([^']+)'.*/\1/")
+          echo "Header: $VERSION, konstanta: $CONST"
+          if [ -z "$VERSION" ] || [ "$VERSION" != "$CONST" ]; then
+            echo "::error::Version di header ($VERSION) dan GWITAGIHAN_VERSION ($CONST) harus sama"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            echo "Tag v$VERSION sudah ada, tidak ada rilis baru."
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Cek sintaks PHP
+        if: steps.ver.outputs.release == 'true'
+        run: |
+          find . -name '*.php' -not -path './vendor/*' -not -path './resources/cache/*' -print0 | xargs -0 -n1 php -l
+
+      - name: Buat gwi-tagihan.zip
+        if: steps.ver.outputs.release == 'true'
+        run: |
+          mkdir -p build/gwi-tagihan
+          rsync -a ./ build/gwi-tagihan/ \
+            --exclude '.git' --exclude '.github' --exclude 'build' --exclude 'node_modules' \
+            --exclude '.gitignore' --exclude 'README.md' --exclude 'plubo' --exclude 'plubo.sh' \
+            --exclude 'package.json' --exclude 'yarn.lock' --exclude 'composer.lock' \
+            --exclude 'tailwind.config.js' --exclude 'bud.config.ts' --exclude 'tsconfig.json' \
+            --exclude '.eslintrc.js' --exclude '.stylelintrc.js'
+          cd build && zip -qr gwi-tagihan.zip gwi-tagihan
+          ls -la gwi-tagihan.zip
+
+      - name: Terbitkan rilis
+        if: steps.ver.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          gh release create "v$VERSION" build/gwi-tagihan.zip \
+            --target "$GITHUB_SHA" \
+            --title "GwiTagihan $VERSION" \
+            --generate-notes

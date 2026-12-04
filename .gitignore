@@ -1,0 +1,5 @@
+/build/
+/node_modules/
+/resources/cache/*
+!/resources/cache/.gitkeep
+.DS_Store
