@@ -72,6 +72,8 @@ class QiscusWhatsApp
             'variables'   => 'nama,kelas,va,bulan,rp',
             // isi variabel tombol URL dinamis, mis. https://.../tagihan/{{1}} -> No VA
             'button_param' => '',
+            // tombol "Chat Admin TU" di halaman KSE
+            'admin_wa'     => '62811488314',
         ];
     }
 

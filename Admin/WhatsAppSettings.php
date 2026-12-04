@@ -240,6 +240,11 @@ class WhatsAppSettings
                     </tr>
                 </table>
 
+                <h2>Halaman KSE</h2>
+                <table class="form-table" role="presentation">
+                    <?php $text('admin_wa', 'Nomor WA Admin TU', 'Untuk tombol "Chat Admin TU" di halaman tagihan (KSE). Kosongkan untuk menyembunyikan tombol.'); ?>
+                </table>
+
                 <?php submit_button('Simpan Pengaturan'); ?>
             </form>
 

@@ -25,26 +25,14 @@ class Shortcodes {
 
 	public function search_tagihan($atts, $content = "") {
         $default = [
-            'title' => 'Cari Tagihan',
-            'placeholder' => 'Masukkan Nomor Virtual Account',
+            'title' => 'Nomor Virtual Account (VA) murid',
+            'placeholder' => 'Contoh: 8616 2024 0201 4940',
             'not_found' => 'Tagihan tidak ditemukan atau kosong',
         ];
 
         $atts = shortcode_atts($default, $atts);
 
-        // query tagihans post type
-        $args = array(
-            'post_type' => 'tagihan',
-            'post_status' => 'publish',
-            'posts_per_page' => -1,
-            'orderby' => 'title',
-            'order' => 'ASC',
-        );
-
-        $tagihans = new \WP_Query($args);
-
 		return $this->blade->template('search-tagihan', [
-            'tagihans' => $tagihans,
             'title' => $atts['title'],
             'placeholder' => $atts['placeholder'],
             'not_found' => $atts['not_found'],
