@@ -37,11 +37,12 @@ class WhatsAppSettings
     {
         add_submenu_page(
             'edit.php?post_type=tagihan',
-            'WhatsApp Tagihan',
-            'WhatsApp',
+            'Pengaturan Tagihan',
+            'Pengaturan',
             self::CAP,
             self::SLUG,
-            [$this, 'render']
+            [$this, 'render'],
+            3
         );
     }
 
@@ -76,7 +77,7 @@ class WhatsAppSettings
         $result = QiscusWhatsApp::send($phone, QiscusWhatsApp::build_vars($data), 'TES', QiscusWhatsApp::build_button($data));
         set_transient('gwi_tagihan_wa_notice_' . get_current_user_id(), $result, 120);
 
-        wp_safe_redirect($this->page_url(['wa_test' => $result['ok'] ? 'ok' : 'fail']));
+        wp_safe_redirect($this->page_url(['tab' => 'uji', 'wa_test' => $result['ok'] ? 'ok' : 'fail']));
         exit;
     }
 
@@ -89,7 +90,7 @@ class WhatsAppSettings
 
         set_transient('gwi_tagihan_wa_check_' . get_current_user_id(), QiscusWhatsApp::check_template(), 300);
 
-        wp_safe_redirect($this->page_url(['wa_check' => 1]));
+        wp_safe_redirect($this->page_url(['tab' => 'uji', 'wa_check' => 1]));
         exit;
     }
 
@@ -102,7 +103,7 @@ class WhatsAppSettings
 
         delete_option(QiscusWhatsApp::LOG_OPTION);
 
-        wp_safe_redirect($this->page_url());
+        wp_safe_redirect($this->page_url(['tab' => 'uji']));
         exit;
     }
 
@@ -128,8 +129,21 @@ class WhatsAppSettings
         };
         ?>
         <div class="wrap">
-            <h1>WhatsApp Tagihan (Qiscus)</h1>
+            <h1>Pengaturan Tagihan</h1>
             <?php settings_errors(); ?>
+            <?php
+            $tabs = ['kredensial' => 'Kredensial Qiscus', 'template' => 'Template WhatsApp', 'kse' => 'Halaman KSE', 'uji' => 'Uji & Riwayat'];
+            $tab  = sanitize_key($_GET['tab'] ?? '');
+            if (isset($_GET['wa_test']) || isset($_GET['wa_check'])) {
+                $tab = 'uji';
+            }
+            $tab = isset($tabs[$tab]) ? $tab : 'kredensial';
+            ?>
+            <nav class="nav-tab-wrapper gwi-tabnav" style="margin-bottom:12px">
+                <?php foreach ($tabs as $key => $label) { ?>
+                    <a href="<?php echo esc_url($this->page_url(['tab' => $key])); ?>" data-tab="<?php echo esc_attr($key); ?>" class="nav-tab<?php echo $tab === $key ? ' nav-tab-active' : ''; ?>"><?php echo esc_html($label); ?></a>
+                <?php } ?>
+            </nav>
 
             <?php
             if (isset($_GET['wa_test'])) {
@@ -159,13 +173,11 @@ class WhatsAppSettings
             }
             ?>
 
-            <p>Pesan broadcast tagihan dikirim memakai <strong>template WhatsApp yang sudah Approved</strong> di Qiscus.
-               Template lama Qontak tidak bisa dipakai: buat template baru di Qiscus (Outbound → WhatsApp Broadcast Template).</p>
-
             <form action="options.php" method="POST">
                 <?php settings_fields(self::GROUP); ?>
 
-                <h2>Kredensial</h2>
+                <div class="gwi-tab" data-tab="kredensial">
+                <h2>Kredensial Qiscus</h2>
                 <table class="form-table" role="presentation">
                     <tr>
                         <th scope="row">Sumber kredensial</th>
@@ -206,7 +218,11 @@ class WhatsAppSettings
                     <?php $text('channel_id', 'Channel ID', 'Integration → WhatsApp di dashboard Qiscus. Jika kosong dan memakai kredensial UNIQ Form, Channel ID UNIQ Form yang dipakai.'); ?>
                 </table>
 
-                <h2>Template</h2>
+                </div>
+
+                <div class="gwi-tab" data-tab="template">
+                <h2>Template WhatsApp</h2>
+                <p>Pesan Kirim WA memakai <strong>template WhatsApp yang sudah Approved</strong> di Qiscus (Outbound → WhatsApp Broadcast Template).</p>
                 <table class="form-table" role="presentation">
                     <?php
                     $text('template', 'Nama Template');
@@ -227,15 +243,20 @@ class WhatsAppSettings
                     </tr>
                 </table>
 
+                </div>
+
+                <div class="gwi-tab" data-tab="kse">
                 <h2>Halaman KSE</h2>
                 <table class="form-table" role="presentation">
                     <?php $text('admin_wa', 'Nomor WA Admin TU', 'Untuk tombol "Chat Admin TU" di halaman tagihan (KSE). Kosongkan untuk menyembunyikan tombol.'); ?>
                 </table>
 
-                <?php submit_button('Simpan Pengaturan'); ?>
+                </div>
+
+                <div class="gwi-save"><?php submit_button('Simpan Pengaturan'); ?></div>
             </form>
 
-            <hr>
+            <div class="gwi-tab" data-tab="uji">
             <h2>Uji</h2>
             <form action="<?php echo esc_url(admin_url('admin-post.php')); ?>" method="POST" style="display:inline-block;margin-right:16px">
                 <input type="hidden" name="action" value="gwi_tagihan_wa_check">
@@ -261,8 +282,7 @@ class WhatsAppSettings
                 ?></textarea>
             <?php } ?>
 
-            <hr>
-            <h2>Riwayat (<?php echo count($log); ?> terakhir)</h2>
+            <h2 style="margin-top:28px">Riwayat (<?php echo count($log); ?> terakhir)</h2>
             <p class="description">"Diterima Qiscus" berarti pesan diterima server Qiscus. Jika tetap tidak sampai (kredit habis, nomor tidak ber-WhatsApp), alasannya terlihat di dashboard Qiscus.</p>
             <table class="widefat striped">
                 <thead><tr><th>Waktu</th><th>Nomor</th><th>VA / Ref</th><th>Status</th><th>Keterangan</th></tr></thead>
@@ -288,7 +308,27 @@ class WhatsAppSettings
                     <?php submit_button('Kosongkan Riwayat', 'delete small', 'submit', false); ?>
                 </form>
             <?php } ?>
+            </div>
         </div>
+        <script>
+        (function () {
+            var current = <?php echo wp_json_encode($tab); ?>;
+            function show(tab) {
+                document.querySelectorAll('.gwi-tab').forEach(function (el) { el.style.display = el.getAttribute('data-tab') === tab ? '' : 'none'; });
+                document.querySelectorAll('.gwi-tabnav .nav-tab').forEach(function (a) { a.classList.toggle('nav-tab-active', a.getAttribute('data-tab') === tab); });
+                var save = document.querySelector('.gwi-save'); if (save) save.style.display = tab === 'uji' ? 'none' : '';
+                var url = new URL(window.location.href); url.searchParams.set('tab', tab);
+                ['wa_test', 'wa_check', 'settings-updated'].forEach(function (k) { url.searchParams.delete(k); });
+                var ref = document.querySelector('input[name=_wp_http_referer]');
+                if (ref) ref.value = url.pathname + url.search;
+                return url;
+            }
+            document.querySelectorAll('.gwi-tabnav .nav-tab').forEach(function (a) {
+                a.addEventListener('click', function (e) { e.preventDefault(); var u = show(a.getAttribute('data-tab')); history.replaceState(null, '', u); });
+            });
+            show(current);
+        })();
+        </script>
         <?php
     }
 }

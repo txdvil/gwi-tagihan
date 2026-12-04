@@ -32,6 +32,8 @@ class CustomPostTypes {
             'has_archive'         => false,
             'show_in_rest'        => false,
             'show_in_nav_menus'   => false,
+            // daftar admin bisa diurutkan per kolom (sisa, pembayaran terakhir)
+            'hierarchical'        => false,
         ]);
 	}
 

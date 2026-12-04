@@ -13,7 +13,7 @@ use GwiTagihan\Includes\QiscusWhatsApp;
  *
  * Keamanan (1.1.0):
  *  - hanya user dengan hak `edit_others_posts` (Editor/Administrator),
- *    sama dengan hak untuk membuka menu Alat Tagihan;
+ *    sama dengan hak untuk membuka menu Import KSE dan Kirim WA;
  *  - langkah persiapan wajib nonce dari form;
  *  - data batch disimpan di transient dengan token acak yang terikat ke
  *    user yang memulai (bukan PHP session yang ID-nya dikirim dari browser).
@@ -125,6 +125,10 @@ class AjaxActions
     private function respond(string $token, array $job)
     {
         if ($job['current'] > $job['max']) {
+            if ($job['type'] === 'import') {
+                // simpan ringkasan untuk perbandingan dengan impor berikutnya
+                \GwiTagihan\Includes\TagihanStats::snapshot();
+            }
             $this->finish_or_continue($token, $job, sprintf(
                 'Selesai: %d dari %d baris berhasil%s.',
                 $job['rows'],

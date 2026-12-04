@@ -1,11 +1,6 @@
 <!-- File Upload Form -->
 <div class="w-full" id="broadcast">
   <div class="mb-8">
-    <h2 class="m-0 text-2xl font-bold">
-      Broadcast Tagihan
-    </h2>
-  </div>
-  <div class="mb-8">
     <form
       x-data="form('broadcast_tagihan', 'broadcast_tagihan_batch')"
       @submit.prevent="send"
@@ -21,7 +16,7 @@
         <label class="mr-4"><input type="checkbox" name="send_wa" value="1" checked> WhatsApp (Qiscus)</label>
         <label><input type="checkbox" name="send_email" value="1" checked> Email (hanya file format email)</label>
         <br><label><input type="checkbox" name="dry_run" value="1" checked> Simulasi dulu (tidak mengirim, hanya cek jumlah penerima &amp; contoh isi pesan)</label>
-        <p class="text-xs text-gray-500">Pengaturan WhatsApp: menu Tagihan &rarr; WhatsApp. Semua sheet di file dibaca. Hasil tiap pesan tercatat di Riwayat.</p>
+        <p class="text-xs text-gray-500">Template &amp; kredensial: Tagihan &rarr; Pengaturan. Semua sheet di file dibaca. Hasil tiap pesan tercatat di Pengaturan &rarr; Uji &amp; Riwayat.</p>
       </div>
 
       <div class="mb-4">

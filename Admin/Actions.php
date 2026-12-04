@@ -23,6 +23,24 @@ class Actions
         add_action('wp_after_insert_post', array($this, 'after_kewajiban_period_saved'), 50, 3);
         add_action('wp_after_insert_post', array($this, 'after_pembayaran_period_saved'), 50, 3);
         add_action('wp_after_insert_post', array($this, 'calculate_sisa_kewajiban'), 50, 3);
+
+        // pembayaran terakhir (untuk kolom & statistik) dan cache statistik
+        add_action('wp_after_insert_post', function ($post_id, $post) {
+            if ($post instanceof WP_Post && $post->post_type === 'tagihan') {
+                \GwiTagihan\Includes\TagihanStats::update_last_payment((int) $post_id);
+                \GwiTagihan\Includes\TagihanStats::flush();
+            }
+        }, 60, 2);
+        add_action('deleted_post', function ($post_id, $post = null) {
+            if ($post instanceof WP_Post && $post->post_type === 'tagihan') {
+                \GwiTagihan\Includes\TagihanStats::flush();
+            }
+        }, 10, 2);
+        add_action('trashed_post', function ($post_id) {
+            if (get_post_type($post_id) === 'tagihan') {
+                \GwiTagihan\Includes\TagihanStats::flush();
+            }
+        });
     }
 
     public function after_va_saved(int $post_id, WP_Post $post, bool $update)

@@ -1,11 +1,6 @@
 <!-- File Upload Form -->
 <div class="w-full" id="import">
   <div class="mb-8">
-    <h2 class="m-0 text-2xl font-bold">
-      Import Tagihan
-    </h2>
-  </div>
-  <div class="mb-8">
     <form
       x-data="form('import_tagihan', 'import_tagihan_batch')"
       @submit.prevent="send"

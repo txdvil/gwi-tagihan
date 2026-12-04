@@ -48,6 +48,8 @@ class Loader
         $ajax_actions = new AjaxActions($this->plugin_name, $this->plugin_version);
         $post_actions = new PostActions($this->plugin_name, $this->plugin_version);
         $whatsapp_settings = new WhatsAppSettings();
+        $tagihan_list = new \GwiTagihan\Admin\TagihanList();
+        $statistik = new \GwiTagihan\Admin\StatistikPage();
 
         // setelah update: segarkan rewrite rules (route publik lama ikut terhapus)
         add_action('init', function () {

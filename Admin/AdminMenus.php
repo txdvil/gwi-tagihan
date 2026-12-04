@@ -23,18 +23,42 @@ class AdminMenus
 
     public function add_admin_menus()
     {
-        $page = add_submenu_page(
+        // Tagihan → Import KSE
+        $import = add_submenu_page(
             'edit.php?post_type=tagihan',
-            __('Alat Tagihan', 'gwi-tagihan'),
-            __('Alat Tagihan', 'gwi-tagihan'),
+            'Import KSE',
+            'Import KSE',
             'edit_others_posts',
-            'gwi-tagihan-tools',
+            'gwi-tagihan-import',
             function () {
-                $this->display_template('tools');
-            }
+                $this->display_template('import-kse');
+            },
+            2
         );
 
-        add_action('admin_print_scripts-' . $page, array($this, 'define_currently_access'));
+        // menu utama: Kirim WA
+        $kirim = add_menu_page(
+            'Kirim WA',
+            'Kirim WA',
+            'edit_others_posts',
+            'gwi-tagihan-kirim-wa',
+            function () {
+                $this->display_template('kirim-wa');
+            },
+            'dashicons-whatsapp',
+            7
+        );
+
+        add_action('admin_print_scripts-' . $import, array($this, 'define_currently_access'));
+        add_action('admin_print_scripts-' . $kirim, array($this, 'define_currently_access'));
+
+        // tautan lama "Alat Tagihan" diarahkan ke halaman baru
+        add_action('admin_init', function () {
+            if (($_GET['page'] ?? '') === 'gwi-tagihan-tools') {
+                wp_safe_redirect(admin_url('edit.php?post_type=tagihan&page=gwi-tagihan-import'));
+                exit;
+            }
+        });
     }
 
     private function display_template(string $template)
