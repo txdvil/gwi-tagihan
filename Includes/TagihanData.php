@@ -130,6 +130,7 @@ class TagihanData
             'paid_pct'         => $pct,
             'bank'             => $bank,
             'admin_wa'         => $admin_wa,
+            'arsip'            => get_post_status($post_id) === Arsip::STATUS,
         ];
     }
 }

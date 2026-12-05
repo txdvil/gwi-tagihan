@@ -234,6 +234,7 @@ return array(
     'GwiTagihan\\General\\SingleTemplate' => $baseDir . '/General/SingleTemplate.php',
     'GwiTagihan\\Includes\\WaMessageLog' => $baseDir . '/Includes/WaMessageLog.php',
     'GwiTagihan\\Includes\\WaWebhook' => $baseDir . '/Includes/WaWebhook.php',
+    'GwiTagihan\\Includes\\Arsip' => $baseDir . '/Includes/Arsip.php',
     'GwiTagihan\\Includes\\Languages' => $baseDir . '/Includes/Languages.php',
     'GwiTagihan\\Includes\\QiscusWhatsApp' => $baseDir . '/Includes/QiscusWhatsApp.php',
     'GwiTagihan\\Includes\\Loader' => $baseDir . '/Includes/Loader.php',

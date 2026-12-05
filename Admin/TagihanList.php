@@ -157,6 +157,11 @@ class TagihanList
             return $actions;
         }
         unset($actions['inline hide-if-no-js']);
+        if ($post->post_status === \GwiTagihan\Includes\Arsip::STATUS) {
+            $actions['gwi_kembali'] = '<a href="' . esc_url(\GwiTagihan\Includes\Arsip::action_url($post->ID, 'publish')) . '">Kembalikan dari arsip</a>';
+        } elseif ($post->post_status === 'publish') {
+            $actions['gwi_arsip'] = '<a href="' . esc_url(\GwiTagihan\Includes\Arsip::action_url($post->ID, \GwiTagihan\Includes\Arsip::STATUS)) . '">Arsipkan</a>';
+        }
         if (isset($actions['view'])) {
             $actions['view'] = '<a href="' . esc_url(get_permalink($post)) . '" target="_blank" rel="noopener">Lihat KSE</a>';
         }
@@ -182,6 +187,13 @@ class TagihanList
             $mq[] = ['key' => GWITAGIHAN_PREFIX . 'sisa_kewajiban_total', 'value' => 0, 'compare' => '<=', 'type' => 'NUMERIC'];
         } elseif ($f['status'] === 'belum') {
             $mq[] = ['key' => GWITAGIHAN_PREFIX . 'sisa_kewajiban_total', 'value' => 0, 'compare' => '>', 'type' => 'NUMERIC'];
+        }
+        if ($f['status'] === 'missing') {
+            $mq[] = [
+                'relation' => 'OR',
+                ['key' => GWITAGIHAN_PREFIX . 'import_id', 'compare' => 'NOT EXISTS'],
+                ['key' => GWITAGIHAN_PREFIX . 'import_id', 'value' => \GwiTagihan\Includes\Arsip::last_import_id(), 'compare' => '!='],
+            ];
         }
         if ($f['unit'] !== '') {
             $mq[] = ['key' => GWITAGIHAN_PREFIX . 'jenjang', 'value' => $f['unit']];
@@ -221,7 +233,8 @@ class TagihanList
     {
         $t = S::get()['totals'];
         $base = admin_url('edit.php?post_type=tagihan');
-        $cur = self::current_filters()['status'];
+        $isArsip = ($_GET['post_status'] ?? '') === \GwiTagihan\Includes\Arsip::STATUS;
+        $cur = $isArsip ? 'arsip' : self::current_filters()['status'];
         $link = function ($status, $label, $n) use ($base, $cur) {
             $url = $status ? add_query_arg('status_bayar', $status, $base) : $base;
             $on = $cur === $status;
@@ -234,6 +247,12 @@ class TagihanList
             'lunas' => $link('lunas', 'Lunas', $t['lunas']),
             'belum' => $link('belum', 'Belum lunas', $t['belum']),
         ];
+        $missing = count(\GwiTagihan\Includes\Arsip::missing_ids());
+        if ($missing) {
+            $out['missing'] = $link('missing', 'Tidak ada di impor terakhir', $missing);
+        }
+        $arsip = \GwiTagihan\Includes\Arsip::count_archived();
+        $out['arsip'] = '<a href="' . esc_url(add_query_arg('post_status', \GwiTagihan\Includes\Arsip::STATUS, $base)) . '"' . ($isArsip ? ' class="current" aria-current="page"' : '') . '>Arsip (lulus/pindah) <span class="count">(' . (int) $arsip . ')</span></a>';
         if (isset($views['trash'])) {
             $out['trash'] = $views['trash'];
         }
@@ -303,6 +322,10 @@ class TagihanList
                 <a class="button" href="<?php echo esc_url(admin_url('edit.php?post_type=tagihan&page=gwi-tagihan-statistik')); ?>">Lihat Statistik</a>
                 <?php if ($last) : ?><span class="gwi-muted" style="margin-left:8px">Data terakhir diimpor <?php echo esc_html($last); ?></span><?php endif; ?>
             </p>
+            <?php if (self::current_filters()['status'] === 'missing') { echo \GwiTagihan\Includes\Arsip::missing_box(false); } // phpcs:ignore ?>
+            <?php if (($_GET['post_status'] ?? '') === \GwiTagihan\Includes\Arsip::STATUS) : ?>
+                <p class="gwi-muted" style="margin:10px 0 0">Siswa di arsip tidak ikut dihitung di ringkasan, Statistik dan Dashboard. Halaman KSE mereka tetap bisa dibuka.</p>
+            <?php endif; ?>
             <div class="gwi-kpis">
                 <div class="gwi-kpi"><span>Siswa</span><strong><?php echo (int) $t['siswa']; ?></strong></div>
                 <div class="gwi-kpi"><span>Belum lunas</span><strong class="is-red"><?php echo (int) $t['belum']; ?></strong></div>

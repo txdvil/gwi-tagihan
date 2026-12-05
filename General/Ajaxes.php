@@ -32,7 +32,7 @@ class Ajaxes {
         // query tagihans post type
         $args = array(
             'post_type' => 'tagihan',
-            'post_status' => 'publish',
+            'post_status' => ['publish', \GwiTagihan\Includes\Arsip::STATUS],
             'posts_per_page' => 1,
             'orderby' => 'title',
             'order' => 'ASC',
@@ -57,7 +57,7 @@ class Ajaxes {
         // cocokkan persis lewat tabel tagihan_va, baru cari judul jika tidak ketemu
         global $wpdb;
         $exact = $wpdb->get_var($wpdb->prepare("SELECT ID FROM {$wpdb->prefix}tagihan_va WHERE va = %s", $search));
-        $tagihans = ($exact && get_post_status((int) $exact) === 'publish' && get_post_type((int) $exact) === 'tagihan')
+        $tagihans = ($exact && in_array(get_post_status((int) $exact), ['publish', \GwiTagihan\Includes\Arsip::STATUS], true) && get_post_type((int) $exact) === 'tagihan')
             ? [get_post((int) $exact)]
             : get_posts($args);
         $data = array();

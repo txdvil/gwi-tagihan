@@ -126,6 +126,9 @@ class AjaxActions
     {
         if ($job['current'] > $job['max']) {
             if ($job['type'] === 'import') {
+                if (! empty($job['import_id'])) {
+                    update_option(\GwiTagihan\Includes\Arsip::LAST_IMPORT_ID, $job['import_id'], false);
+                }
                 // simpan ringkasan untuk perbandingan dengan impor berikutnya
                 \GwiTagihan\Includes\TagihanStats::snapshot();
             }
@@ -168,7 +171,8 @@ class AjaxActions
             wp_send_json_error(['message' => 'Tidak ada data di file']);
         }
 
-        [$token, $job] = $this->create_job('import', $data, 30);
+        // tanda impor: siswa yang tidak ada di file ini bisa diarsipkan
+        [$token, $job] = $this->create_job('import', $data, 30, ['import_id' => wp_generate_password(12, false, false)]);
 
         wp_send_json_success([
             'message'    => 'Data berhasil dipersiapkan, proses import data akan dimulai',
@@ -215,6 +219,7 @@ class AjaxActions
                 GWITAGIHAN_PREFIX . 'sisa_kewajiban_total'    => intval($row['sisa_kewajiban_total']),
                 GWITAGIHAN_PREFIX . 'email_ortu'              => $row['email_ortu'] ?: '',
                 GWITAGIHAN_PREFIX . 'kontak_ortu'             => $row['kontak_ortu'] ?: '',
+                GWITAGIHAN_PREFIX . 'import_id'               => (string) ($job['import_id'] ?? ''),
             ];
 
             if ($post_id) {

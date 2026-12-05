@@ -51,6 +51,7 @@ class Loader
         $tagihan_list = new \GwiTagihan\Admin\TagihanList();
         $statistik = new \GwiTagihan\Admin\StatistikPage();
         $wa_webhook = new \GwiTagihan\Includes\WaWebhook();
+        $arsip = new \GwiTagihan\Includes\Arsip();
         add_action('admin_init', [\GwiTagihan\Includes\WaMessageLog::class, 'install']);
 
         // setelah update: segarkan rewrite rules (route publik lama ikut terhapus)

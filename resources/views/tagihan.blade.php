@@ -60,6 +60,7 @@
         <div style="min-width:0">
           <div style="font-weight:700;font-size:17px">{{ $nama }}</div>
           <div style="font-size:13px;color:#475569">{{ $jenjang }} · Kelas {{ $kelas }}@if($tahun_ajaran) · TA {{ $tahun_ajaran }}@endif</div>
+          @if (!empty($arsip))<div style="display:inline-block;margin-top:4px;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:#F1F5F9;color:#475569">Data arsip · siswa sudah lulus/pindah</div>@endif
         </div>
       </div>
       <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;font-size:14px">
